@@ -1,0 +1,228 @@
+
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Share Your Feedback | The Crunchy Point</title>
+
+    <link rel="stylesheet" href="/static/css/style.css">
+</head>
+
+<body>
+
+    <!-- Navigation -->
+    <header>
+
+        <a href="/" class="brand">
+            The Crunchy Point
+        </a>
+
+        <a href="tel:9729363372" class="contact">
+            ☎ 9729363372
+        </a>
+
+    </header>
+
+    <!-- Feedback Section -->
+    <main class="feedback-section">
+
+        <div class="feedback-card">
+
+            <a href="/" class="close-btn" aria-label="Back to home">
+                ✕
+            </a>
+
+            <h2>We Value Your Feedback!</h2>
+
+            <p class="feedback-subtitle">
+                Help us make your next visit even better.
+            </p>
+
+            <form id="feedbackForm" novalidate>
+
+                <!-- Error Message -->
+                <div id="formError" class="form-error" style="display: none;"></div>
+
+                <!-- Overall Experience -->
+                <div class="question">
+
+                    <h3>1. How was your overall experience?</h3>
+
+                    <div class="emoji-options">
+
+                        <label>
+                            <input type="radio" name="overall_rating" value="5" required>
+                            😍
+                            <small>Excellent</small>
+                        </label>
+
+                        <label>
+                            <input type="radio" name="overall_rating" value="4">
+                            🙂
+                            <small>Good</small>
+                        </label>
+
+                        <label>
+                            <input type="radio" name="overall_rating" value="3">
+                            😐
+                            <small>Okay</small>
+                        </label>
+
+                        <label>
+                            <input type="radio" name="overall_rating" value="2">
+                            😕
+                            <small>Bad</small>
+                        </label>
+
+                        <label>
+                            <input type="radio" name="overall_rating" value="1">
+                            😡
+                            <small>Poor</small>
+                        </label>
+
+                    </div>
+
+                </div>
+
+                <!-- Favourite Food -->
+                <div class="question">
+
+                    <h3>2. Which food did you like the most?</h3>
+
+                    <p class="question-hint">Select one option</p>
+
+                    <div class="food-select-wrapper">
+
+                        <select name="favorite_food" id="favoriteFood" required>
+
+                            <option value="" disabled selected>
+                                Select your favourite food
+                            </option>
+
+                            <option value="Veggie Burger">Veggie Burger</option>
+                            <option value="Cheese Burger">Cheese Burger</option>
+                            <option value="French Fries">French Fries</option>
+                            <option value="Spiral Potato">Spiral Potato</option>
+                            <option value="Cheese Spiral Potato">Cheese Spiral Potato</option>
+                            <option value="Tikki">Tikki</option>
+                            <option value="Bread Roll">Bread Roll</option>
+
+                        </select>
+
+                    </div>
+
+                </div>
+
+                <!-- Star Ratings -->
+                <div class="question">
+
+                    <h3>3. Rate different aspects</h3>
+
+                    <p class="question-hint">
+                        1 star = Poor | 5 stars = Excellent
+                    </p>
+
+                    <div class="rating-row">
+                        <span>Food Taste</span>
+                        <div class="stars" data-name="taste_rating"></div>
+                    </div>
+
+                    <div class="rating-row">
+                        <span>Food Quality</span>
+                        <div class="stars" data-name="quality_rating"></div>
+                    </div>
+
+                    <div class="rating-row">
+                        <span>Service</span>
+                        <div class="stars" data-name="service_rating"></div>
+                    </div>
+
+                    <div class="rating-row">
+                        <span>Packaging</span>
+                        <div class="stars" data-name="packaging_rating"></div>
+                    </div>
+
+                </div>
+
+                <!-- Improvement Areas -->
+                <div class="question">
+
+                    <h3>4. What can we improve?</h3>
+
+                    <p class="question-hint">
+                        Select all that apply (optional)
+                    </p>
+
+                    <div class="improvement-options">
+
+                        <label>
+                            <input type="checkbox" name="improvement_areas" value="Taste">
+                            Taste
+                        </label>
+
+                        <label>
+                            <input type="checkbox" name="improvement_areas" value="Quality">
+                            Quality
+                        </label>
+
+                        <label>
+                            <input type="checkbox" name="improvement_areas" value="Pricing">
+                            Pricing
+                        </label>
+
+                        <label>
+                            <input type="checkbox" name="improvement_areas" value="Service">
+                            Service
+                        </label>
+
+                        <label>
+                            <input type="checkbox" name="improvement_areas" value="Packaging">
+                            Packaging
+                        </label>
+
+                        <label>
+                            <input type="checkbox" name="improvement_areas" value="Hygiene">
+                            Hygiene
+                        </label>
+
+                    </div>
+
+                </div>
+
+                <!-- Suggestions -->
+                <div class="question">
+
+                    <h3>5. Any suggestions for us?</h3>
+
+                    <textarea
+                        name="suggestion"
+                        id="suggestion"
+                        dir="ltr"
+                        rows="4"
+                        placeholder="Write your suggestions here (optional)..."
+                    ></textarea>
+
+                </div>
+
+                <!-- Submit Button -->
+                <button
+                    type="submit"
+                    class="feedback-btn submit-feedback"
+                >
+                    Submit Feedback
+                </button>
+
+            </form>
+
+        </div>
+
+    </main>
+
+    <!-- Feedback JavaScript -->
+    <script src="/static/js/feedback.js"></script>
+
+</body>
+</html>

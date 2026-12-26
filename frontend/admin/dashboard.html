@@ -1,0 +1,258 @@
+
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Dashboard | The Crunchy Point</title>
+
+    <link rel="stylesheet" href="/static/css/dashboard.css">
+</head>
+
+<body>
+
+    <div class="dashboard-container">
+
+
+        <!-- SIDEBAR -->
+        <aside class="sidebar">
+
+            <div class="sidebar-brand">
+                <img src="/static/assets/images/logo.jpg" alt="The Crunchy Point Logo">
+                <div>
+                    <h2>The Crunchy Point</h2>
+                    <p>ADMIN PANEL</p>
+                </div>
+            </div>
+
+            
+<nav class="sidebar-nav">
+
+    <p class="nav-heading">MENU</p>
+
+    <a href="/admin/dashboard" class="nav-link active">
+        <span>▦</span> Dashboard
+    </a>
+
+    <a href="#feedback" class="nav-link">
+        <span>▤</span> Customer Feedback
+    </a>
+
+    <a href="#analytics" class="nav-link">
+        <span>◷</span> Food Analysis
+    </a>
+
+    <a href="#suggestions" class="nav-link">
+        <span>💬</span> Suggestions
+    </a>
+
+    <a href="#" class="logout-btn" id="logoutBtn">
+        <span>↪</span> Logout
+    </a>
+
+</nav>
+            <div class="sidebar-footer">
+                <p>CRAZY FOR TASTE</p>
+                <span>Management Panel</span>
+            </div>
+
+        </aside>
+        <div class="sidebar-overlay" id="sidebarOverlay"></div>
+
+        <!-- MAIN CONTENT -->
+        <main class="main-content">
+
+            <!-- TOPBAR -->
+            
+<header class="topbar">
+
+    <button class="menu-toggle" id="sidebarToggle" type="button"
+            aria-label="Open navigation menu" aria-expanded="false">
+        ☰
+    </button>
+
+    <div class="topbar-heading">
+        <h1>Dashboard</h1>
+        <p>Welcome to your restaurant management panel.</p>
+    </div>
+
+    <div class="admin-profile">
+        <div class="admin-avatar">A</div>
+        <div>
+            <h3>Admin</h3>
+            <span>Administrator</span>
+        </div>
+    </div>
+
+</header>
+
+
+
+            <!-- DASHBOARD CONTENT -->
+            <section class="dashboard-content">
+
+                <div class="section-heading">
+                    <h2>Overview</h2>
+                    <p>Here's what's happening with your customer feedback.</p>
+                </div>
+
+
+                <!-- SUMMARY CARDS -->
+                <div class="stats-grid">
+
+                    <div class="stat-card">
+                        <div class="stat-icon">👥</div>
+                        <p>Total Responses</p>
+                        <h2 id="totalFeedback">--</h2>
+                        <span>Customer feedback received</span>
+                    </div>
+
+                    <div class="stat-card">
+                        <div class="stat-icon">⭐</div>
+                        <p>Average Rating</p>
+                        <h2 id="averageRating">--</h2>
+                        <span>Out of 5 stars</span>
+                    </div>
+
+                    <div class="stat-card">
+                        <div class="stat-icon">🍔</div>
+                        <p>Popular Food</p>
+                        <h2 id="popularFood">--</h2>
+                        <span>Most liked food item</span>
+                    </div>
+
+                    <div class="stat-card">
+                        <div class="stat-icon">💬</div>
+                        <p>Suggestions</p>
+                        <h2 id="totalSuggestions">--</h2>
+                        <span>Customer suggestions</span>
+                    </div>
+
+                </div>
+
+
+                <!-- ANALYTICS -->
+               
+<!-- ANALYTICS -->
+
+<section class="analytics-section" id="analytics">
+
+    <div class="section-heading">
+        <h2>Feedback Analytics</h2>
+        <p>Understand your customers' experience.</p>
+    </div>
+
+    <div class="analytics-grid">
+
+        <div class="content-card">
+            <h3>Rating Overview</h3>
+            <div id="ratingChart">
+                <canvas id="ratingCanvas"></canvas>
+            </div>
+        </div>
+
+        <div class="content-card">
+            <h3>Food Popularity</h3>
+            <div id="foodChart">
+                <canvas id="foodCanvas"></canvas>
+            </div>
+        </div>
+
+    </div>
+
+    <div class="content-card">
+        <h3>Customer Satisfaction</h3>
+
+        <div class="satisfaction-list" id="satisfactionList">
+            <p>Loading satisfaction data...</p>
+        </div>
+    </div>
+
+    <div class="content-card">
+        <h3>Daily Feedback Activity</h3>
+
+        <div class="date-chart-container">
+            <canvas id="dateChart"></canvas>
+        </div>
+    </div>
+
+</section>
+
+
+
+                <!-- RECENT FEEDBACK -->
+                <section class="feedback-section" id="feedback">
+
+                    <div class="section-heading">
+                        <h2>Recent Customer Feedback</h2>
+                        <p>Latest responses from your customers.</p>
+                    </div>
+
+                    <div class="content-card table-card">
+
+                        <div class="table-wrapper">
+
+                            <table>
+
+                                <thead>
+                                    <tr>
+                                        <th>ID</th>
+                                        <th>Food</th>
+                                        <th>Overall Rating</th>
+                                        <th>Taste</th>
+                                        <th>Quality</th>
+                                        <th>Service</th>
+                                        <th>Date</th>
+                                    </tr>
+                                </thead>
+
+                                <tbody id="feedbackTableBody">
+
+                                    <tr>
+                                        <td colspan="7">Feedback records will appear here.</td>
+                                    </tr>
+
+                                </tbody>
+
+                            </table>
+
+                        </div>
+
+                    </div>
+
+                </section>
+
+<!-- CUSTOMER SUGGESTIONS -->
+
+<section class="suggestions-section" id="suggestions">
+
+    <div class="section-heading">
+        <h2>Customer Suggestions</h2>
+        <p>What your customers want you to improve.</p>
+    </div>
+
+    <div class="content-card">
+
+        <div class="suggestions-header">
+            <h3>Suggestions Received</h3>
+            <span id="suggestionCount">0 Suggestions</span>
+        </div>
+
+        <div id="suggestionsList">
+            <p>Loading suggestions...</p>
+        </div>
+
+    </div>
+
+</section>
+
+            </section>
+
+        </main>
+
+    </div>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="/static/js/dashboard.js"></script>
+</body>
+</html>

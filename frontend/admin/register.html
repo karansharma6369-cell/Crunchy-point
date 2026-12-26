@@ -1,0 +1,123 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Admin Registration | The Crunchy Point</title>
+
+    <link rel="stylesheet" href="/static/css/admin-auth.css">
+</head>
+
+<body>
+
+    <div class="auth-container">
+
+        <div class="auth-card">
+
+            <div class="auth-brand">
+                <h1>The Crunchy Point</h1>
+                <p>CRAZY FOR TASTE</p>
+            </div>
+
+            <div class="auth-heading">
+                <h2>Create Admin Account</h2>
+                <p>Register to access your dashboard</p>
+            </div>
+
+            <form action="/admin/register" method="POST">
+
+                <div class="form-group">
+                    <label for="setup_key">Setup Key</label>
+
+                    <div class="password-wrapper">
+                        <input
+                            type="password"
+                            id="setup_key"
+                            name="setup_key"
+                            placeholder="Enter setup key"
+                            required
+                        >
+
+                        <button type="button"
+                            class="toggle-password"
+                            data-target="setup_key"
+                            aria-label="Show setup key">
+                            👁
+                        </button>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label for="username">Username</label>
+
+                    <input
+                        type="text"
+                        id="username"
+                        name="username"
+                        placeholder="Choose username"
+                        minlength="3"
+                        maxlength="30"
+                        required
+                    >
+                </div>
+
+                <div class="form-group">
+                    <label for="password">Password</label>
+
+                    <div class="password-wrapper">
+                        <input
+                            type="password"
+                            id="password"
+                            name="password"
+                            placeholder="Create password"
+                            minlength="10"
+                            required
+                        >
+
+                        <button type="button"
+                            class="toggle-password"
+                            data-target="password"
+                            aria-label="Show password">
+                            👁
+                        </button>
+                    </div>
+                </div>
+
+                <button type="submit" class="auth-submit">
+                    Create Account
+                </button>
+
+            </form>
+
+            <div class="auth-footer">
+                Already have an account?
+                <a href="/admin/login">Login here</a>
+            </div>
+
+        </div>
+
+    </div>
+
+    <script>
+        document.querySelectorAll(".toggle-password").forEach(button => {
+            button.addEventListener("click", () => {
+
+                const input = document.getElementById(
+                    button.dataset.target
+                );
+
+                if (input.type === "password") {
+                    input.type = "text";
+                    button.setAttribute("aria-label", "Hide password");
+                } else {
+                    input.type = "password";
+                    button.setAttribute("aria-label", "Show password");
+                }
+            });
+        });
+    </script>
+
+</body>
+</html>
