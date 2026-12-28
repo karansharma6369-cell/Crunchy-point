@@ -1,2 +1,16 @@
+
+[project]
+name = "crunchy-point"
+version = "1.0.0"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi==0.168.4",
+    "psycopg[binary]==3.3.11",
+    "pwdlib[argon2]==0.4.2",
+    "python-dotenv==1.2.4",
+    "python-multipart==0.0.37",
+    "itsdangerous==2.2.0"
+]
+
 [tool.vercel]
 entrypoint = "backend.main:app"
