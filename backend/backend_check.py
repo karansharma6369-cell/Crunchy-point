@@ -1,16 +1,33 @@
-import sqlite3
+
+import os
+import psycopg
 from pathlib import Path
+from dotenv import load_dotenv
 
-DB_PATH = Path(r"F:\karan\Smart-Feedback-System\backend\feedback.db")
+# Load root folder .env
+BASE_DIR = Path(__file__).resolve().parent.parent
+load_dotenv(BASE_DIR / ".env")
 
-connection = sqlite3.connect(DB_PATH)
+DATABASE_URL = os.getenv("DATABASE_URL")
 
-tables = connection.execute("""
-    SELECT name FROM sqlite_master
-    WHERE type='table'
-""").fetchall()
+if not DATABASE_URL:
+    raise RuntimeError("DATABASE_URL not found in .env")
 
-print("Database:", DB_PATH)
-print("Tables:", tables)
+try:
+    connection = psycopg.connect(
+        DATABASE_URL,
+        sslmode="require"
+    )
 
-connection.close()
+    print("Successfully connected to Supabase!")
+
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT version();")
+        result = cursor.fetchone()
+        print(result[0])
+
+    connection.close()
+
+except Exception as e:
+    print("Database connection failed:")
+    print(e)

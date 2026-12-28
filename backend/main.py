@@ -4,7 +4,8 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 from pathlib import Path
-import sqlite3
+import psycopg
+from psycopg.rows import dict_row
 import json
 from starlette.middleware.sessions import SessionMiddleware
 import os
@@ -34,7 +35,7 @@ app.add_middleware(
     secret_key=SESSION_SECRET,
     session_cookie="admin_session",
     same_site="lax",
-    https_only=False
+    https_only=os.getenv("ENVIRONMENT") == "production"
 )
 
 # =================================
@@ -43,45 +44,21 @@ app.add_middleware(
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 FRONTEND_DIR = BASE_DIR / "frontend"
-DB_PATH = Path(__file__).resolve().parent / "feedback.db"
+DATABASE_URL = os.getenv("DATABASE_URL")
+
+if not DATABASE_URL:
+    raise RuntimeError("DATABASE_URL is not configured")
 
 
-# =================================
-# DATABASE SETUP
-# =================================
-
-def create_database():
-
-    connection = sqlite3.connect(DB_PATH)
-
-    connection.execute("""
-        CREATE TABLE IF NOT EXISTS feedback (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            overall_rating INTEGER NOT NULL,
-            favorite_food TEXT NOT NULL,
-            taste_rating INTEGER NOT NULL,
-            quality_rating INTEGER NOT NULL,
-            service_rating INTEGER NOT NULL,
-            packaging_rating INTEGER NOT NULL,
-            improvement_areas TEXT,
-            suggestion TEXT,
-            created_at DATETIME DEFAULT CURRENT_TIMESTAMP
-        )
-    """)
-    connection.execute("""
-        CREATE TABLE IF NOT EXISTS admins (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            username TEXT UNIQUE NOT NULL,
-            password_hash TEXT NOT NULL,
-            created_at DATETIME DEFAULT CURRENT_TIMESTAMP
-        )
-    """)
-    connection.commit()
-    connection.close()
+def get_db_connection():
+    return psycopg.connect(
+        DATABASE_URL,
+        row_factory=dict_row,
+        sslmode="require"
+    )
 
 
-create_database()
-print("Database location:", DB_PATH)
+
 
 
 # =================================
@@ -147,61 +124,48 @@ def thankyou():
 
 @app.get("/admin/register")
 def admin_register_page():
-    connection = sqlite3.connect(DB_PATH)
-
-    admin_count = connection.execute(
-        "SELECT COUNT(*) FROM admins"
-    ).fetchone()[0]
-
-    connection.close()
-
-    if admin_count > 0:
-        raise HTTPException(
-            status_code=403,
-            detail="Admin registration is already completed."
-        )
-
-    return FileResponse(FRONTEND_DIR / "admin" / "register.html")
+    return FileResponse(
+        FRONTEND_DIR / "admin" / "register.html"
+    )
 
 
 # =================================
 # SUBMIT FEEDBACK API
 # =================================
 
+
 @app.post("/submit-feedback")
 def submit_feedback(data: FeedbackData):
 
-    connection = sqlite3.connect(DB_PATH)
+    with get_db_connection() as connection:
 
-    connection.execute("""
-        INSERT INTO feedback (
-            overall_rating,
-            favorite_food,
-            taste_rating,
-            quality_rating,
-            service_rating,
-            packaging_rating,
-            improvement_areas,
-            suggestion
-        )
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-    """, (
-        data.overall_rating,
-        data.favorite_food,
-        data.taste_rating,
-        data.quality_rating,
-        data.service_rating,
-        data.packaging_rating,
-        json.dumps(data.improvement_areas),
-        data.suggestion
-    ))
-
-    connection.commit()
-    connection.close()
+        connection.execute("""
+            INSERT INTO feedback (
+                overall_rating,
+                favorite_food,
+                taste_rating,
+                quality_rating,
+                service_rating,
+                packaging_rating,
+                improvement_areas,
+                suggestion
+            )
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+        """, (
+            data.overall_rating,
+            data.favorite_food,
+            data.taste_rating,
+            data.quality_rating,
+            data.service_rating,
+            data.packaging_rating,
+            json.dumps(data.improvement_areas),
+            data.suggestion
+        ))
 
     return {
         "message": "Feedback submitted successfully"
     }
+
 
 @app.post("/admin/register")
 def create_admin(
@@ -209,7 +173,6 @@ def create_admin(
     username: str = Form(...),
     password: str = Form(...)
 ):
-    # Verify setup key
     correct_key = os.getenv("ADMIN_SETUP_KEY")
 
     if not correct_key or not secrets.compare_digest(
@@ -234,62 +197,55 @@ def create_admin(
             detail="Password must be at least 10 characters"
         )
 
-    connection = sqlite3.connect(DB_PATH)
-
     try:
-        admin_count = connection.execute(
-            "SELECT COUNT(*) FROM admins"
-        ).fetchone()[0]
+        with get_db_connection() as connection:
 
-        if admin_count > 0:
-            raise HTTPException(
-                status_code=403,
-                detail="Admin registration is already completed"
+            admin_count = connection.execute(
+                "SELECT COUNT(*) AS total FROM admins"
+            ).fetchone()["total"]
+
+            if admin_count > 0:
+                raise HTTPException(
+                    status_code=403,
+                    detail="Admin registration is already completed"
+                )
+
+            hashed_password = password_hash.hash(password)
+
+            connection.execute(
+                """
+                INSERT INTO admins (username, password_hash)
+                VALUES (%s, %s)
+                """,
+                (username, hashed_password)
             )
 
-        hashed_password = password_hash.hash(password)
-
-        connection.execute(
-            """
-            INSERT INTO admins (username, password_hash)
-            VALUES (?, ?)
-            """,
-            (username, hashed_password)
-        )
-
-        connection.commit()
-
-    except sqlite3.IntegrityError:
+    except psycopg.IntegrityError:
         raise HTTPException(
             status_code=400,
             detail="Username already exists"
         )
 
-    finally:
-        connection.close()
-
     return RedirectResponse(
         url="/admin/login",
         status_code=303
     )
+
 @app.post("/admin/login")
 def admin_login(
     request: Request,
     username: str = Form(...),
     password: str = Form(...)
 ):
-    connection = sqlite3.connect(DB_PATH)
-    connection.row_factory = sqlite3.Row
-
-    admin = connection.execute(
-        "SELECT * FROM admins WHERE username = ?",
-        (username.strip(),)
-    ).fetchone()
-
-    connection.close()
+    with get_db_connection() as connection:
+        admin = connection.execute(
+            "SELECT * FROM admins WHERE username = %s",
+            (username.strip(),)
+        ).fetchone()
 
     if not admin or not password_hash.verify(
-        password, admin["password_hash"]
+        password,
+        admin["password_hash"]
     ):
         raise HTTPException(
             status_code=401,
@@ -311,36 +267,29 @@ def admin_login(
 def admin_summary(request: Request):
     require_admin(request)
 
-    connection = sqlite3.connect(DB_PATH)
-    connection.row_factory = sqlite3.Row
+    with get_db_connection() as connection:
 
-    cursor = connection.cursor()
+        summary = connection.execute("""
+            SELECT
+                COUNT(*) AS total_feedback,
+                ROUND(AVG(overall_rating), 1) AS average_rating,
+                COUNT(
+                    CASE
+                        WHEN TRIM(suggestion) != '' THEN 1
+                    END
+                ) AS total_suggestions
+            FROM feedback
+        """).fetchone()
 
-    cursor.execute("""
-        SELECT
-            COUNT(*) AS total_feedback,
-            ROUND(AVG(overall_rating), 1) AS average_rating,
-            COUNT(
-                CASE
-                    WHEN TRIM(suggestion) != '' THEN 1
-                END
-            ) AS total_suggestions
-        FROM feedback
-    """)
+        popular_food = connection.execute("""
+            SELECT favorite_food, COUNT(*) AS total
+            FROM feedback
+            GROUP BY favorite_food
+            ORDER BY total DESC
+            LIMIT 1
+        """).fetchone()
 
-    summary = dict(cursor.fetchone())
-
-    cursor.execute("""
-        SELECT favorite_food, COUNT(*) AS total
-        FROM feedback
-        GROUP BY favorite_food
-        ORDER BY total DESC
-        LIMIT 1
-    """)
-
-    popular_food = cursor.fetchone()
-
-    connection.close()
+    summary = dict(summary)
 
     summary["popular_food"] = (
         popular_food["favorite_food"]
@@ -354,40 +303,27 @@ def admin_summary(request: Request):
     )
 
     return summary
-
 # =================================
 # ADMIN FEEDBACK LIST API
 # =================================
-
 @app.get("/admin/feedback")
 def get_admin_feedback(request: Request):
     require_admin(request)
 
-
-    connection = sqlite3.connect(DB_PATH)
-    connection.row_factory = sqlite3.Row
-
-    cursor = connection.cursor()
-
-    cursor.execute("""
-        SELECT
-            id,
-            favorite_food,
-            overall_rating,
-            taste_rating,
-            quality_rating,
-            service_rating,
-            created_at
-        FROM feedback
-        ORDER BY id DESC
-        LIMIT 10
-    """)
-
-    feedback_records = [
-        dict(row) for row in cursor.fetchall()
-    ]
-
-    connection.close()
+    with get_db_connection() as connection:
+        feedback_records = connection.execute("""
+            SELECT
+                id,
+                favorite_food,
+                overall_rating,
+                taste_rating,
+                quality_rating,
+                service_rating,
+                created_at
+            FROM feedback
+            ORDER BY id DESC
+            LIMIT 10
+        """).fetchall()
 
     return {
         "feedback": feedback_records
@@ -401,32 +337,25 @@ def get_admin_feedback(request: Request):
 def rating_analysis(request: Request):
     require_admin(request)
 
-
-    connection = sqlite3.connect(DB_PATH)
-    cursor = connection.cursor()
-
-    cursor.execute("""
-        SELECT overall_rating, COUNT(*)
-        FROM feedback
-        GROUP BY overall_rating
-        ORDER BY overall_rating
-    """)
-
-    results = cursor.fetchall()
-    connection.close()
+    with get_db_connection() as connection:
+        results = connection.execute("""
+            SELECT overall_rating, COUNT(*) AS total
+            FROM feedback
+            GROUP BY overall_rating
+            ORDER BY overall_rating
+        """).fetchall()
 
     ratings = {
         str(star): 0
         for star in range(1, 6)
     }
 
-    for star, total in results:
-        ratings[str(star)] = total
+    for row in results:
+        ratings[str(row["overall_rating"])] = row["total"]
 
     return {
         "ratings": ratings
     }
-
 # =================================
 # FOOD POPULARITY API
 # =================================
@@ -435,30 +364,23 @@ def rating_analysis(request: Request):
 def food_analysis(request: Request):
     require_admin(request)
 
-
-    connection = sqlite3.connect(DB_PATH)
-    cursor = connection.cursor()
-
-    cursor.execute("""
-        SELECT favorite_food, COUNT(*) AS total
-        FROM feedback
-        GROUP BY favorite_food
-        ORDER BY total DESC
-    """)
-
-    results = cursor.fetchall()
-    connection.close()
+    with get_db_connection() as connection:
+        results = connection.execute("""
+            SELECT favorite_food, COUNT(*) AS total
+            FROM feedback
+            GROUP BY favorite_food
+            ORDER BY total DESC
+        """).fetchall()
 
     return {
         "foods": [
             {
-                "name": row[0],
-                "total": row[1]
+                "name": row["favorite_food"],
+                "total": row["total"]
             }
             for row in results
         ]
     }
-
 # =================================
 # CUSTOMER SATISFACTION API
 # =================================
@@ -467,29 +389,22 @@ def food_analysis(request: Request):
 def satisfaction_analysis(request: Request):
     require_admin(request)
 
-
-    connection = sqlite3.connect(DB_PATH)
-    cursor = connection.cursor()
-
-    cursor.execute("""
-        SELECT
-            ROUND(AVG(taste_rating), 1),
-            ROUND(AVG(quality_rating), 1),
-            ROUND(AVG(service_rating), 1),
-            ROUND(AVG(packaging_rating), 1)
-        FROM feedback
-    """)
-
-    result = cursor.fetchone()
-    connection.close()
+    with get_db_connection() as connection:
+        result = connection.execute("""
+            SELECT
+                ROUND(AVG(taste_rating), 1) AS taste,
+                ROUND(AVG(quality_rating), 1) AS quality,
+                ROUND(AVG(service_rating), 1) AS service,
+                ROUND(AVG(packaging_rating), 1) AS packaging
+            FROM feedback
+        """).fetchone()
 
     return {
-        "taste": result[0] or 0,
-        "quality": result[1] or 0,
-        "service": result[2] or 0,
-        "packaging": result[3] or 0
+        "taste": result["taste"] or 0,
+        "quality": result["quality"] or 0,
+        "service": result["service"] or 0,
+        "packaging": result["packaging"] or 0
     }
-
 # =================================
 # CUSTOMER SUGGESTIONS API
 # =================================
@@ -498,70 +413,53 @@ def satisfaction_analysis(request: Request):
 def get_suggestions(request: Request):
     require_admin(request)
 
-
-    connection = sqlite3.connect(DB_PATH)
-    connection.row_factory = sqlite3.Row
-
-    cursor = connection.cursor()
-
-    cursor.execute("""
-        SELECT
-            id,
-            favorite_food,
-            overall_rating,
-            suggestion,
-            created_at
-        FROM feedback
-        WHERE suggestion IS NOT NULL
-          AND TRIM(suggestion) != ''
-        ORDER BY id DESC
-    """)
-
-    suggestions = [
-        dict(row) for row in cursor.fetchall()
-    ]
-
-    connection.close()
+    with get_db_connection() as connection:
+        suggestions = connection.execute("""
+            SELECT
+                id,
+                favorite_food,
+                overall_rating,
+                suggestion,
+                created_at
+            FROM feedback
+            WHERE suggestion IS NOT NULL
+              AND TRIM(suggestion) != ''
+            ORDER BY id DESC
+        """).fetchall()
 
     return {
         "total_suggestions": len(suggestions),
         "suggestions": suggestions
     }
 
-# =================================
-# DATE-WISE FEEDBACK API
-# =================================
+
 
 @app.get("/admin/date-analysis")
 def date_analysis(request: Request):
     require_admin(request)
 
-
-    connection = sqlite3.connect(DB_PATH)
-    cursor = connection.cursor()
-
-    cursor.execute("""
-        SELECT
-            DATE(created_at) AS feedback_date,
-            COUNT(*) AS total_feedback
-        FROM feedback
-        GROUP BY DATE(created_at)
-        ORDER BY feedback_date ASC
-        LIMIT 30
-    """)
-
-    results = cursor.fetchall()
-    connection.close()
+    with get_db_connection() as connection:
+        results = connection.execute("""
+            SELECT
+                DATE(created_at) AS feedback_date,
+                COUNT(*) AS total_feedback
+            FROM feedback
+            GROUP BY DATE(created_at)
+            ORDER BY feedback_date ASC
+            LIMIT 30
+        """).fetchall()
 
     return {
         "dates": [
             {
-                "date": row[0],
-                "total": row[1]
+                "date": row["feedback_date"].isoformat(),
+                "total": row["total_feedback"]
             }
             for row in results
         ]
     }
+
+
 
 def require_admin(request: Request):
     admin_id = request.session.get("admin_id")
